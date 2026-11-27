@@ -132,6 +132,20 @@ def delete_activation(act_id):
     return jsonify({'ok': True})
 
 
+@api_bp.route('/activations/bulk', methods=['DELETE'])
+def bulk_delete_activations():
+    data = request.get_json()
+    ids = data.get('ids', [])
+    if not ids:
+        return jsonify({'error': '삭제할 항목이 없습니다'}), 400
+    placeholders = ','.join('?' * len(ids))
+    conn = get_db()
+    conn.execute(f'DELETE FROM activations WHERE id IN ({placeholders})', ids)
+    conn.commit()
+    conn.close()
+    return jsonify({'deleted': len(ids)})
+
+
 @api_bp.route('/stats/daily', methods=['GET'])
 def stats_daily():
     year_month = request.args.get('year_month', datetime.now().strftime('%Y-%m'))

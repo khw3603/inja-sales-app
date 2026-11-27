@@ -18,7 +18,10 @@
     <input type="date" id="date-to" class="form-control form-control-sm" style="width:145px;">
     <button class="btn btn-sm btn-primary" id="btn-search">조회</button>
   </div>
-  <div class="ms-auto d-flex gap-2">
+  <div class="ms-auto d-flex gap-2 align-items-center">
+    <button class="btn btn-sm btn-danger d-none" id="delete-selected-btn">
+      <i class="bi bi-trash me-1"></i>선택 삭제 (<span id="selected-count">0</span>건)
+    </button>
     <label class="btn btn-sm btn-outline-success" for="import-file">
       <i class="bi bi-upload me-1"></i>엑셀 임포트
       <input type="file" id="import-file" accept=".xlsx" class="d-none">
@@ -51,6 +54,7 @@
         <thead>
           <!-- 컬럼 헤더 -->
           <tr class="table-dark">
+            <th style="width:36px"><input type="checkbox" id="select-all" class="form-check-input" title="전체 선택"></th>
             <th>#</th>
             <th>개통일</th>
             <th>접수처</th>
@@ -67,6 +71,7 @@
           </tr>
           <!-- 칼럼 필터 행 -->
           <tr class="table-light" id="filter-row">
+            <th></th>
             <th></th>
             <th><input type="text" class="form-control form-control-sm col-filter" data-col="activation_date" placeholder="날짜 (예:2026-11)"></th>
             <th><input type="text" class="form-control form-control-sm col-filter" data-col="store" placeholder="접수처"></th>
@@ -99,7 +104,7 @@
           </tr>
         </thead>
         <tbody id="history-body">
-          <tr><td colspan="13" class="text-center py-4 text-muted">데이터를 불러오는 중...</td></tr>
+          <tr><td colspan="14" class="text-center py-4 text-muted">데이터를 불러오는 중...</td></tr>
         </tbody>
         <tfoot id="history-foot" class="table-secondary fw-bold"></tfoot>
       </table>

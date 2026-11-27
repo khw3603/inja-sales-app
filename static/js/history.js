@@ -30,6 +30,7 @@ let allData = [];
 let dateFrom = '';
 let dateTo = '';
 let editModal = null;
+let selectedIds = new Set();
 
 // 초기화: 이번달로 설정
 (function init() {
@@ -101,6 +102,8 @@ async function loadHistory() {
   } catch (e) {
     allData = [];
   }
+  selectedIds.clear();
+  updateSelectionUI();
   applyFilters();
 }
 
@@ -129,15 +132,39 @@ function applyFilters() {
   renderTable(filtered);
 }
 
+// 선택 UI 업데이트 (버튼 표시/숨김, 전체선택 체크박스 상태)
+function updateSelectionUI(visibleIds) {
+  const count = selectedIds.size;
+  const btn = document.getElementById('delete-selected-btn');
+  const countEl = document.getElementById('selected-count');
+  const selectAll = document.getElementById('select-all');
+
+  btn.classList.toggle('d-none', count === 0);
+  countEl.textContent = count;
+
+  if (selectAll && visibleIds) {
+    if (visibleIds.length === 0) {
+      selectAll.checked = false;
+      selectAll.indeterminate = false;
+    } else {
+      const checkedCount = visibleIds.filter(id => selectedIds.has(id)).length;
+      selectAll.checked = checkedCount === visibleIds.length;
+      selectAll.indeterminate = checkedCount > 0 && checkedCount < visibleIds.length;
+    }
+  }
+}
+
 // 테이블 렌더링
 function renderTable(rows) {
   const tbody = document.getElementById('history-body');
   const tfoot = document.getElementById('history-foot');
+  const visibleIds = rows.map(r => r.id);
 
   if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="13" class="text-center py-4 text-muted">내역 없음</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="14" class="text-center py-4 text-muted">내역 없음</td></tr>';
     tfoot.innerHTML = '';
     updateSummary(0, 0, 0);
+    updateSelectionUI([]);
     return;
   }
 
@@ -145,8 +172,10 @@ function renderTable(rows) {
   tbody.innerHTML = rows.map((r, i) => {
     totalSett += r.settlement || 0;
     totalAft += r.after_tax || 0;
+    const checked = selectedIds.has(r.id) ? 'checked' : '';
     return `
-    <tr style="cursor:pointer" data-id="${r.id}">
+    <tr data-id="${r.id}" class="${selectedIds.has(r.id) ? 'table-active' : ''}">
+      <td><input type="checkbox" class="form-check-input row-check" data-id="${r.id}" ${checked}></td>
       <td>${i + 1}</td>
       <td>${r.activation_date || ''}</td>
       <td>${r.store || ''}</td>
@@ -165,14 +194,27 @@ function renderTable(rows) {
 
   tfoot.innerHTML = `
     <tr>
-      <td colspan="9" class="text-end">합계 (${rows.length}건)</td>
+      <td colspan="10" class="text-end">합계 (${rows.length}건)</td>
       <td class="text-end text-success">${totalSett.toLocaleString('ko-KR')}</td>
       <td class="text-end">${totalAft.toLocaleString('ko-KR')}</td>
       <td colspan="2"></td>
     </tr>`;
 
   updateSummary(rows.length, totalSett, totalAft);
+  updateSelectionUI(visibleIds);
 
+  // 행 체크박스 이벤트
+  tbody.querySelectorAll('.row-check').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const id = parseInt(cb.dataset.id);
+      if (cb.checked) selectedIds.add(id);
+      else selectedIds.delete(id);
+      cb.closest('tr').classList.toggle('table-active', cb.checked);
+      updateSelectionUI(visibleIds);
+    });
+  });
+
+  // 수정 버튼
   tbody.querySelectorAll('.edit-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -188,6 +230,33 @@ function updateSummary(count, settlement, aftertax) {
   document.getElementById('sum-settlement').textContent = fmt(settlement);
   document.getElementById('sum-aftertax').textContent = fmt(aftertax);
 }
+
+// 전체 선택 체크박스
+document.getElementById('select-all').addEventListener('change', (e) => {
+  const checked = e.target.checked;
+  document.querySelectorAll('.row-check').forEach(cb => {
+    const id = parseInt(cb.dataset.id);
+    cb.checked = checked;
+    cb.closest('tr').classList.toggle('table-active', checked);
+    if (checked) selectedIds.add(id);
+    else selectedIds.delete(id);
+  });
+  updateSelectionUI(Array.from(document.querySelectorAll('.row-check')).map(cb => parseInt(cb.dataset.id)));
+});
+
+// 선택 삭제
+document.getElementById('delete-selected-btn').addEventListener('click', async () => {
+  const ids = Array.from(selectedIds);
+  if (!ids.length) return;
+  if (!confirm(`선택한 ${ids.length}건을 삭제하시겠습니까?`)) return;
+  await fetch('/api/activations/bulk', {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids })
+  });
+  selectedIds.clear();
+  loadHistory();
+});
 
 // 칼럼 필터 실시간 반응
 document.querySelectorAll('.col-filter').forEach(el => {
