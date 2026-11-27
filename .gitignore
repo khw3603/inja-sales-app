@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.db
+*.sqlite
+*.sqlite3
+exports/
+.env
+.env.local
+*.egg-info/
+dist/
+build/
+.DS_Store
+Thumbs.db

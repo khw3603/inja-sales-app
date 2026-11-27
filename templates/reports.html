@@ -1,0 +1,138 @@
+{% extends 'base.html' %}
+{% block title %}보고서 - 판매일보{% endblock %}
+{% block page_title %}보고서{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+  <label class="fw-semibold text-muted">보고서 월</label>
+  <input type="month" id="month-picker" class="form-control form-control-sm" style="width:160px;">
+  <button class="btn btn-success" id="export-btn">
+    <i class="bi bi-file-earmark-excel me-1"></i>판매일보 엑셀 출력
+  </button>
+</div>
+
+<!-- 월별 집계 요약 -->
+<div class="row g-3 mb-4" id="report-summary">
+  <div class="col-md-3">
+    <div class="card text-center shadow-sm">
+      <div class="card-body">
+        <div class="text-muted small">총 개통</div>
+        <div class="fs-3 fw-bold" id="rpt-count">-</div>
+        <div class="text-muted small">모바일 <span id="rpt-mobile">-</span> / 알뜰폰 <span id="rpt-mvno">-</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center shadow-sm">
+      <div class="card-body">
+        <div class="text-muted small">총 정산금액</div>
+        <div class="fs-4 fw-bold text-success" id="rpt-settlement">-</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center shadow-sm">
+      <div class="card-body">
+        <div class="text-muted small">세후 합계</div>
+        <div class="fs-4 fw-bold text-info" id="rpt-aftertax">-</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card text-center shadow-sm">
+      <div class="card-body">
+        <div class="text-muted small">액세서리 합계</div>
+        <div class="fs-4 fw-bold text-warning" id="rpt-accessories">-</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- 직원별 -->
+  <div class="col-md-6">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold">직원별 실적</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr><th>직원</th><th class="text-end">건수</th><th class="text-end">정산금액</th></tr>
+          </thead>
+          <tbody id="rpt-employee"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 거래처별 -->
+  <div class="col-md-6">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold">통신사별 실적</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr><th>통신사</th><th class="text-end">건수</th><th class="text-end">정산금액</th></tr>
+          </thead>
+          <tbody id="rpt-carrier"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 접수처별 -->
+  <div class="col-md-6">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold">접수처별 실적</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr><th>접수처</th><th class="text-end">건수</th><th class="text-end">정산금액</th></tr>
+          </thead>
+          <tbody id="rpt-store"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 개통 유형별 -->
+  <div class="col-md-6">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold">개통 유형별</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr><th>유형</th><th class="text-end">건수</th></tr>
+          </thead>
+          <tbody id="rpt-type"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 전체 내역 미리보기 -->
+  <div class="col-12">
+    <div class="card shadow-sm">
+      <div class="card-header fw-semibold">전체 내역 (모바일)</div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead class="table-secondary">
+              <tr>
+                <th>#</th><th>개통일</th><th>접수처</th><th>직원</th>
+                <th>통신사</th><th>고객명</th><th>개통종류</th><th>모델</th>
+                <th class="text-end">정산금액</th><th class="text-end">세후</th>
+              </tr>
+            </thead>
+            <tbody id="rpt-detail"></tbody>
+            <tfoot id="rpt-detail-foot" class="fw-bold table-warning"></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/reports.js"></script>
+{% endblock %}
