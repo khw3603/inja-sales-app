@@ -19,11 +19,23 @@ def require_login():
 
 @api_bp.route('/activations', methods=['GET'])
 def list_activations():
-    year_month = request.args.get('year_month', datetime.now().strftime('%Y-%m'))
+    from datetime import timezone, timedelta
+    date_from = request.args.get('date_from')
+    date_to = request.args.get('date_to')
+    year_month = request.args.get('year_month')
     is_mvno = request.args.get('is_mvno', None)
+
     conn = get_db()
-    q = "SELECT * FROM activations WHERE strftime('%Y-%m', activation_date) = ?"
-    params = [year_month]
+    if date_from and date_to:
+        q = "SELECT * FROM activations WHERE activation_date BETWEEN ? AND ?"
+        params = [date_from, date_to]
+    else:
+        if not year_month:
+            seoul = timezone(timedelta(hours=9))
+            year_month = datetime.now(seoul).strftime('%Y-%m')
+        q = "SELECT * FROM activations WHERE strftime('%Y-%m', activation_date) = ?"
+        params = [year_month]
+
     if is_mvno is not None:
         q += " AND is_mvno = ?"
         params.append(int(is_mvno))

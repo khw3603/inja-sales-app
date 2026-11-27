@@ -3,18 +3,20 @@
 {% block page_title %}내역 조회{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap align-items-center gap-3 mb-4">
-  <div class="d-flex align-items-center gap-2">
-    <label class="fw-semibold text-muted">조회 월</label>
-    <input type="month" id="month-picker" class="form-control form-control-sm" style="width:160px;">
+<!-- 날짜 필터 & 버튼 -->
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <span class="fw-semibold text-muted">조회기간</span>
+  <div class="btn-group btn-group-sm" role="group">
+    <button type="button" class="btn btn-outline-primary date-btn" id="btn-week">일주일 전</button>
+    <button type="button" class="btn btn-outline-primary date-btn active" id="btn-this-month">이번달</button>
+    <button type="button" class="btn btn-outline-primary date-btn" id="btn-last-month">저번달</button>
+    <button type="button" class="btn btn-outline-primary date-btn" id="btn-custom">날짜 지정</button>
   </div>
-  <div class="d-flex align-items-center gap-2">
-    <label class="fw-semibold text-muted">유형</label>
-    <select id="filter-mvno" class="form-select form-select-sm" style="width:120px;">
-      <option value="">전체</option>
-      <option value="0">모바일</option>
-      <option value="1">알뜰폰</option>
-    </select>
+  <div id="custom-date-range" class="d-none d-flex align-items-center gap-1">
+    <input type="date" id="date-from" class="form-control form-control-sm" style="width:145px;">
+    <span class="text-muted">~</span>
+    <input type="date" id="date-to" class="form-control form-control-sm" style="width:145px;">
+    <button class="btn btn-sm btn-primary" id="btn-search">조회</button>
   </div>
   <div class="ms-auto d-flex gap-2">
     <label class="btn btn-sm btn-outline-success" for="import-file">
@@ -46,8 +48,9 @@
   <div class="card-body p-0">
     <div class="table-responsive">
       <table class="table table-hover table-sm align-middle mb-0" id="history-table">
-        <thead class="table-dark">
-          <tr>
+        <thead>
+          <!-- 컬럼 헤더 -->
+          <tr class="table-dark">
             <th>#</th>
             <th>개통일</th>
             <th>접수처</th>
@@ -60,6 +63,38 @@
             <th class="text-end">정산금액</th>
             <th class="text-end">세후</th>
             <th>유형</th>
+            <th></th>
+          </tr>
+          <!-- 칼럼 필터 행 -->
+          <tr class="table-light" id="filter-row">
+            <th></th>
+            <th><input type="text" class="form-control form-control-sm col-filter" data-col="activation_date" placeholder="날짜 (예:2026-11)"></th>
+            <th><input type="text" class="form-control form-control-sm col-filter" data-col="store" placeholder="접수처"></th>
+            <th><input type="text" class="form-control form-control-sm col-filter" data-col="employee" placeholder="직원"></th>
+            <th>
+              <select class="form-select form-select-sm col-filter" data-col="carrier" data-exact="true">
+                <option value="">전체</option>
+                <option>SK</option><option>KT</option><option>LGU+</option><option>알뜰</option>
+              </select>
+            </th>
+            <th><input type="text" class="form-control form-control-sm col-filter" data-col="customer_name" placeholder="고객명"></th>
+            <th>
+              <select class="form-select form-select-sm col-filter" data-col="activation_type" data-exact="true">
+                <option value="">전체</option>
+                <option>신규</option><option>MNP</option><option>기변</option>
+              </select>
+            </th>
+            <th><input type="text" class="form-control form-control-sm col-filter" data-col="device_model" placeholder="모델"></th>
+            <th><input type="text" class="form-control form-control-sm col-filter" data-col="plan" placeholder="요금제"></th>
+            <th></th>
+            <th></th>
+            <th>
+              <select class="form-select form-select-sm col-filter" data-col="is_mvno" data-exact="true">
+                <option value="">전체</option>
+                <option value="0">모바일</option>
+                <option value="1">알뜰폰</option>
+              </select>
+            </th>
             <th></th>
           </tr>
         </thead>
@@ -86,15 +121,11 @@
           <div class="row g-3">
             <div class="col-sm-4">
               <label class="form-label">접수처</label>
-              <select class="form-select" id="edit-store">
-                <option>인자통신</option><option>맥스</option><option>잎슬</option><option>모빙</option>
-              </select>
+              <select class="form-select" id="edit-store"></select>
             </div>
             <div class="col-sm-4">
               <label class="form-label">직원</label>
-              <select class="form-select" id="edit-employee">
-                <option>김이슬</option><option>임요한</option>
-              </select>
+              <select class="form-select" id="edit-employee"></select>
             </div>
             <div class="col-sm-4">
               <label class="form-label">개통일</label>

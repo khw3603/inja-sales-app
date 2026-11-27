@@ -1,17 +1,136 @@
-const fmt = (n) => Number(n || 0).toLocaleString('ko-KR') + '원';
-const mp = document.getElementById('month-picker');
-mp.value = new Date().toISOString().slice(0, 7);
+// 서울 UTC+9 오늘 날짜 (YYYY-MM-DD)
+function seoulToday() {
+  const now = new Date();
+  const utc = now.getTime() + now.getTimezoneOffset() * 60000;
+  const seoul = new Date(utc + 9 * 3600000);
+  return seoul.toISOString().slice(0, 10);
+}
 
-let currentEditId = null;
+// 서울 기준 연월 (offsetMonths: 0=이번달, -1=저번달)
+function seoulYearMonth(offsetMonths) {
+  const now = new Date();
+  const utc = now.getTime() + now.getTimezoneOffset() * 60000;
+  const seoul = new Date(utc + 9 * 3600000);
+  seoul.setDate(1);
+  seoul.setMonth(seoul.getMonth() + offsetMonths);
+  return seoul.toISOString().slice(0, 7);
+}
+
+// 연월 → 시작/끝 날짜
+function monthRange(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  const first = `${ym}-01`;
+  const last = new Date(y, m, 0).toISOString().slice(0, 10);
+  return { from: first, to: last };
+}
+
+const fmt = (n) => Number(n || 0).toLocaleString('ko-KR') + '원';
+
+let allData = [];
+let dateFrom = '';
+let dateTo = '';
 let editModal = null;
 
-async function loadHistory() {
-  const ym = mp.value;
-  const mvno = document.getElementById('filter-mvno').value;
-  let url = `/api/activations?year_month=${ym}`;
-  if (mvno !== '') url += `&is_mvno=${mvno}`;
-  const rows = await fetch(url).then(r => r.json());
+// 초기화: 이번달로 설정
+(function init() {
+  const range = monthRange(seoulYearMonth(0));
+  dateFrom = range.from;
+  dateTo = range.to;
+})();
 
+// 날짜 버튼 활성화
+function setActiveBtn(id) {
+  document.querySelectorAll('.date-btn').forEach(b => b.classList.remove('active'));
+  const el = document.getElementById(id);
+  if (el) el.classList.add('active');
+}
+
+// 날짜 버튼 이벤트
+document.getElementById('btn-week').addEventListener('click', () => {
+  const today = seoulToday();
+  const d = new Date(today);
+  d.setDate(d.getDate() - 6);
+  dateFrom = d.toISOString().slice(0, 10);
+  dateTo = today;
+  document.getElementById('custom-date-range').classList.add('d-none');
+  setActiveBtn('btn-week');
+  loadHistory();
+});
+
+document.getElementById('btn-this-month').addEventListener('click', () => {
+  const range = monthRange(seoulYearMonth(0));
+  dateFrom = range.from;
+  dateTo = range.to;
+  document.getElementById('custom-date-range').classList.add('d-none');
+  setActiveBtn('btn-this-month');
+  loadHistory();
+});
+
+document.getElementById('btn-last-month').addEventListener('click', () => {
+  const range = monthRange(seoulYearMonth(-1));
+  dateFrom = range.from;
+  dateTo = range.to;
+  document.getElementById('custom-date-range').classList.add('d-none');
+  setActiveBtn('btn-last-month');
+  loadHistory();
+});
+
+document.getElementById('btn-custom').addEventListener('click', () => {
+  const customDiv = document.getElementById('custom-date-range');
+  customDiv.classList.remove('d-none');
+  document.getElementById('date-from').value = dateFrom;
+  document.getElementById('date-to').value = dateTo;
+  setActiveBtn('btn-custom');
+});
+
+document.getElementById('btn-search').addEventListener('click', () => {
+  const f = document.getElementById('date-from').value;
+  const t = document.getElementById('date-to').value;
+  if (!f || !t) { alert('날짜를 입력해 주세요.'); return; }
+  if (f > t) { alert('시작일이 종료일보다 늦습니다.'); return; }
+  dateFrom = f;
+  dateTo = t;
+  loadHistory();
+});
+
+// 데이터 로드
+async function loadHistory() {
+  const url = `/api/activations?date_from=${dateFrom}&date_to=${dateTo}`;
+  try {
+    allData = await fetch(url).then(r => r.json());
+  } catch (e) {
+    allData = [];
+  }
+  applyFilters();
+}
+
+// 칼럼 필터 적용 (클라이언트 사이드)
+function applyFilters() {
+  const filters = [];
+  document.querySelectorAll('.col-filter').forEach(el => {
+    const val = el.value.trim();
+    if (val !== '') {
+      filters.push({
+        col: el.dataset.col,
+        val: val,
+        exact: el.dataset.exact === 'true'
+      });
+    }
+  });
+
+  const filtered = allData.filter(row => {
+    return filters.every(({ col, val, exact }) => {
+      const cell = String(row[col] ?? '');
+      if (exact) return cell === val;
+      return cell.toLowerCase().includes(val.toLowerCase());
+    });
+  });
+
+  renderTable(filtered);
+}
+
+// 테이블 렌더링
+function renderTable(rows) {
   const tbody = document.getElementById('history-body');
   const tfoot = document.getElementById('history-foot');
 
@@ -27,18 +146,18 @@ async function loadHistory() {
     totalSett += r.settlement || 0;
     totalAft += r.after_tax || 0;
     return `
-    <tr class="cursor-pointer" data-id="${r.id}" style="cursor:pointer">
+    <tr style="cursor:pointer" data-id="${r.id}">
       <td>${i + 1}</td>
       <td>${r.activation_date || ''}</td>
       <td>${r.store || ''}</td>
       <td>${r.employee || ''}</td>
-      <td><span class="badge ${r.carrier==='SK'?'bg-danger':r.carrier==='KT'?'bg-primary':'bg-secondary'}">${r.carrier || ''}</span></td>
+      <td><span class="badge ${r.carrier === 'SK' ? 'bg-danger' : r.carrier === 'KT' ? 'bg-primary' : 'bg-secondary'}">${r.carrier || ''}</span></td>
       <td>${r.customer_name || ''}</td>
       <td><span class="badge bg-light text-dark border">${r.activation_type || ''}</span></td>
-      <td class="text-truncate" style="max-width:130px" title="${r.device_model||''}">${r.device_model || ''}</td>
+      <td class="text-truncate" style="max-width:130px" title="${r.device_model || ''}">${r.device_model || ''}</td>
       <td class="text-truncate" style="max-width:120px">${r.plan || ''}</td>
-      <td class="text-end fw-semibold text-success">${Number(r.settlement||0).toLocaleString('ko-KR')}</td>
-      <td class="text-end">${Number(r.after_tax||0).toLocaleString('ko-KR')}</td>
+      <td class="text-end fw-semibold text-success">${Number(r.settlement || 0).toLocaleString('ko-KR')}</td>
+      <td class="text-end">${Number(r.after_tax || 0).toLocaleString('ko-KR')}</td>
       <td><span class="badge ${r.is_mvno ? 'bg-warning text-dark' : 'bg-info text-white'}">${r.is_mvno ? '알뜰폰' : '모바일'}</span></td>
       <td><button class="btn btn-xs btn-outline-secondary edit-btn" data-id="${r.id}">수정</button></td>
     </tr>`;
@@ -54,7 +173,6 @@ async function loadHistory() {
 
   updateSummary(rows.length, totalSett, totalAft);
 
-  // 수정 버튼
   tbody.querySelectorAll('.edit-btn').forEach(btn => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -71,8 +189,30 @@ function updateSummary(count, settlement, aftertax) {
   document.getElementById('sum-aftertax').textContent = fmt(aftertax);
 }
 
+// 칼럼 필터 실시간 반응
+document.querySelectorAll('.col-filter').forEach(el => {
+  el.addEventListener('input', applyFilters);
+  el.addEventListener('change', applyFilters);
+});
+
+// 수정 모달 열기
+async function loadEditDropdowns() {
+  const [employees, stores] = await Promise.all([
+    fetch('/api/employees').then(r => r.json()),
+    fetch('/api/stores').then(r => r.json())
+  ]);
+  const empSel = document.getElementById('edit-employee');
+  const storeSel = document.getElementById('edit-store');
+  const curEmp = empSel.value;
+  const curStore = storeSel.value;
+  empSel.innerHTML = employees.map(e => `<option value="${e.name}">${e.name}</option>`).join('');
+  storeSel.innerHTML = stores.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+  empSel.value = curEmp;
+  storeSel.value = curStore;
+}
+
 async function openEdit(id) {
-  currentEditId = id;
+  await loadEditDropdowns();
   const r = await fetch(`/api/activations/${id}`).then(res => res.json());
   document.getElementById('edit-id').value = r.id;
   document.getElementById('edit-store').value = r.store || '';
@@ -133,18 +273,17 @@ document.getElementById('import-file').addEventListener('change', async (e) => {
   const res = await fetch('/api/import', { method: 'POST', body: fd }).then(r => r.json());
   const toastBody = document.getElementById('import-toast-body');
   const toast = new bootstrap.Toast(document.getElementById('import-toast'));
-  toastBody.textContent = `${res.inserted}건 임포트 완료` + (res.errors.length ? ` (오류 ${res.errors.length}건)` : '');
+  toastBody.textContent = `${res.inserted}건 임포트 완료` + (res.errors?.length ? ` (오류 ${res.errors.length}건)` : '');
   toast.show();
   e.target.value = '';
   loadHistory();
 });
 
-// 엑셀 출력
+// 엑셀 출력 (현재 날짜 범위의 연월 기준)
 document.getElementById('export-btn').addEventListener('click', () => {
-  const ym = mp.value;
+  const ym = dateFrom.slice(0, 7);
   window.location.href = `/api/export/${ym}`;
 });
 
-mp.addEventListener('change', loadHistory);
-document.getElementById('filter-mvno').addEventListener('change', loadHistory);
+// 최초 로드
 loadHistory();
