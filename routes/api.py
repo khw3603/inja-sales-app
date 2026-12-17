@@ -341,6 +341,7 @@ def import_excel():
     wb = openpyxl.load_workbook(f, data_only=True)
 
     inserted = 0
+    skipped = 0
     errors = []
     conn = get_db()
 
@@ -415,6 +416,15 @@ def import_excel():
                 if not customer_name and not activation_date:
                     continue
 
+                # 중복 체크: 개통일 + 고객명 + 통신사
+                dup = conn.execute(
+                    "SELECT id FROM activations WHERE activation_date=? AND customer_name=? AND carrier=? AND is_mvno=0",
+                    (activation_date, customer_name, carrier)
+                ).fetchone()
+                if dup:
+                    skipped += 1
+                    continue
+
                 other_policy = settlement - basic_policy - official_subsidy - extra_subsidy - sim_fee - spot_policy
 
                 conn.execute('''
@@ -452,6 +462,15 @@ def import_excel():
                 if not customer_name and not activation_date:
                     continue
 
+                # 중복 체크: 개통일 + 고객명 + 통신사
+                dup = conn.execute(
+                    "SELECT id FROM activations WHERE activation_date=? AND customer_name=? AND carrier=? AND is_mvno=1",
+                    (activation_date, customer_name, carrier)
+                ).fetchone()
+                if dup:
+                    skipped += 1
+                    continue
+
                 conn.execute('''
                     INSERT INTO activations
                     (store, employee, activation_date, carrier, customer_name,
@@ -465,7 +484,7 @@ def import_excel():
 
     conn.commit()
     conn.close()
-    return jsonify({'inserted': inserted, 'errors': errors})
+    return jsonify({'inserted': inserted, 'skipped': skipped, 'errors': errors})
 
 
 @api_bp.route('/export/<year_month>', methods=['GET'])

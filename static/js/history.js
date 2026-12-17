@@ -342,7 +342,10 @@ document.getElementById('import-file').addEventListener('change', async (e) => {
   const res = await fetch('/api/import', { method: 'POST', body: fd }).then(r => r.json());
   const toastBody = document.getElementById('import-toast-body');
   const toast = new bootstrap.Toast(document.getElementById('import-toast'));
-  toastBody.textContent = `${res.inserted}건 임포트 완료` + (res.errors?.length ? ` (오류 ${res.errors.length}건)` : '');
+  let msg = `${res.inserted}건 임포트 완료`;
+  if (res.skipped) msg += ` · 중복 ${res.skipped}건 스킵`;
+  if (res.errors?.length) msg += ` · 오류 ${res.errors.length}건`;
+  toastBody.textContent = msg;
   toast.show();
   e.target.value = '';
   loadHistory();

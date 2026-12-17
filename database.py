@@ -69,5 +69,15 @@ def init_db():
     cols = [r[1] for r in c.execute("PRAGMA table_info(activations)").fetchall()]
     if 'sale_price' not in cols:
         c.execute("ALTER TABLE activations ADD COLUMN sale_price INTEGER DEFAULT 0")
+
+    # 중복 방지 unique index (기존 중복 데이터가 있으면 조용히 스킵)
+    try:
+        c.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS uq_activation
+            ON activations(activation_date, customer_name, carrier, is_mvno)
+        """)
+    except Exception:
+        pass  # 기존 중복 데이터 때문에 실패할 수 있음 — 무시
+
     conn.commit()
     conn.close()
